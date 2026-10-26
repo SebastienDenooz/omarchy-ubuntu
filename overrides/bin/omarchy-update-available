@@ -6,7 +6,8 @@ set -uo pipefail
 co=$(readlink -f "${OMARCHY_PATH:-/usr/share/omarchy}")
 GIT_TERMINAL_PROMPT=0 timeout 10 git -C "$co" fetch --quiet --tags origin 2>/dev/null || true
 current=$(git -C "$co" describe --tags --abbrev=0 2>/dev/null)
-latest=$(git -C "$co" tag -l 'v*' --sort=-v:refname | head -1)
+# Stable releases only, as omarchy-update merges them.
+latest=$(git -C "$co" tag -l 'v*' --sort=-v:refname | grep -vm1 -e -)
 updates=()
 [[ -n $latest && $latest != "$current" ]] && updates+=("omarchy $latest (installed: $current)")
 # apt-get's simulation honours phased updates, unlike `apt list --upgradable`.

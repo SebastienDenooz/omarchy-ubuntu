@@ -5,11 +5,17 @@ co=$(readlink -f "${OMARCHY_PATH:-/usr/share/omarchy}")
 echo -e "\e[32m\nOmarchy (Ubuntu): checking releases\e[0m"
 git -C "$co" fetch --tags origin
 current=$(git -C "$co" describe --tags --abbrev=0)
-latest=$(git -C "$co" tag -l 'v*' --sort=-v:refname | head -1)
+# Stable releases only: a pre-release tag (v4.5.0-rc1) sorts above the latest stable one and belongs to the next line.
+latest=$(git -C "$co" tag -l 'v*' --sort=-v:refname | grep -vm1 -e - || true)
 if [[ -n $latest && $latest != "$current" ]]; then
   echo "New release: $current → $latest"
   if [[ ${1:-} == "-y" ]] || gum confirm "Merge $latest into the ubuntu branch?"; then
-    git -C "$co" merge --no-edit "$latest" || { echo -e "\e[31mMerge conflict: resolve it in $co then run 'omarchy update' again.\e[0m"; exit 1; }
+    # The running scripts live in this checkout: never leave them with conflict markers.
+    if ! git -C "$co" merge --no-edit "$latest"; then
+      git -C "$co" merge --abort 2>/dev/null || true
+      echo -e "\e[31mMerging $latest conflicts with the ubuntu branch; the merge was rolled back.\nMerge it by hand in $co, then run 'omarchy update' again.\e[0m"
+      exit 1
+    fi
     omarchy-ubuntu-link-bins
     echo "Remember to re-run ~/omarchy-ubuntu/scripts/31-overrides.sh if Omarchy changed any overridden script."
   fi
