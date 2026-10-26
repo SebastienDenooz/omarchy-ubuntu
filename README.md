@@ -6,7 +6,7 @@ it. The full analysis is in `REPORT.md`, the package-by-package detail in `MATRI
 
 ## Principle
 
-- The `basecamp/omarchy` repository (tag v4.0.3) is cloned into `~/omarchy` and exposed as
+- The `basecamp/omarchy` repository (tag v4.0.6) is cloned into `~/omarchy` and exposed as
   `/usr/share/omarchy`, the path hardcoded across Omarchy. Its 444 `omarchy-*` commands are linked
   into `/usr/local/bin`.
 - The scripts tied to pacman, Limine, Snapper and Plymouth are replaced by apt or no-op versions
@@ -65,7 +65,7 @@ The installer is tested in a clean container with `test/docker-test.sh` (see "Te
 | — | log out / log in (optional) | | | validates Hyprland 0.56 with your current config |
 | 3 | `scripts/20-prebuilt.sh` | yes (deb) | 5 min | aether, localsend, obsidian, tensaku, herdr, cliamp, try, mise, fonts |
 | 4 | `scripts/21-build.sh` | no | 20-40 min | omacalc/omacut/omawrite, ttfx, tzupdate, share picker, gpu-screen-recorder, Neovim LazyVim |
-| 5 | `scripts/30-checkout.sh` | yes | 1 min | clone v4.0.3, `/usr/share/omarchy`, `/etc/omarchy.conf`, command links |
+| 5 | `scripts/30-checkout.sh` | yes | 1 min | clone v4.0.6, `/usr/share/omarchy`, `/etc/omarchy.conf`, command links |
 | 6 | `scripts/31-overrides.sh` | yes | 10 s | Ubuntu overrides + QML fix, committed on the `ubuntu` branch |
 | 7 | `scripts/41-system.sh` | yes | 30 s | GDM session, uwsm, fonts, fcitx, systemd drop-ins, sudoers, lock-screen PAM |
 | 8 | `scripts/40-user-configs.sh` | no | 30 s | Omarchy `~/.config`, AZERTY/monitor overrides, foot template, user services |

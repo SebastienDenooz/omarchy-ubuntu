@@ -4,7 +4,7 @@ set -euo pipefail
 
 KIT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OMARCHY_CHECKOUT="${OMARCHY_CHECKOUT:-$HOME/omarchy}"   # git checkout of basecamp/omarchy
-OMARCHY_TAG="${OMARCHY_TAG:-v4.0.3}"                     # targeted stable release
+OMARCHY_TAG="${OMARCHY_TAG:-v4.0.6}"                     # targeted stable release
 OMARCHY_SYS=/usr/share/omarchy                           # symlink to the checkout (path hardcoded across Omarchy)
 DL="$KIT_DIR/dl"; BUILD="$KIT_DIR/build"; LOGS="$KIT_DIR/logs"; BACKUPS="$KIT_DIR/backups"
 mkdir -p "$DL" "$BUILD" "$LOGS" "$BACKUPS" "$HOME/.local/bin" "$HOME/.local/share/applications"

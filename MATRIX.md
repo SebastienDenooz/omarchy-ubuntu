@@ -118,7 +118,7 @@ Nothing to carry over on this AMD ThinkPad under Ubuntu: `vulkan-radeon`, `pipew
 
 | Package | Contents | Reproduction |
 | --- | --- | --- |
-| omarchy | bin/, install/, migrations/, themes/, shell/ | git checkout v4.0.3 → /usr/share/omarchy + /usr/local/bin links |
+| omarchy | bin/, install/, migrations/, themes/, shell/ | git checkout v4.0.6 → /usr/share/omarchy + /usr/local/bin links |
 | omarchy-settings | /etc/skel, /etc drop-ins, fonts, session, plymouth, sddm | scripts 40 and 41 (without plymouth/sddm/limine/snapper) |
 | omarchy-keyring | pacman keys | not applicable |
 | omarchy-nvim | LazyVim + dynamic theme | script 21 |

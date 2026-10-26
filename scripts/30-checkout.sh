@@ -1,5 +1,5 @@
 #!/bin/bash
-# Step 30 — Omarchy v4.0.3 checkout in ~/omarchy, exposed as /usr/share/omarchy (the path expected everywhere).
+# Step 30 — Omarchy v4.0.6 checkout in ~/omarchy, exposed as /usr/share/omarchy (the path expected everywhere).
 . "$(dirname "$0")/lib.sh"
 need git sudo
 

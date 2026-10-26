@@ -31,21 +31,6 @@ for f in default/foot/screensaver.ini default/themed/foot.ini.tpl; do
 done
 ok "screensaver.ini and foot.ini.tpl use [colors]"
 
-say "Lock service: act on the real session state"
-# root.locked is a derived binding that has been seen stuck at true after an unlock; the lock IPC then
-# answered "ok" without securing anything, so the hotkey, the idle timer and the pre-suspend hook all
-# became silent no-ops. Decide on the Wayland session state instead.
-f="$OMARCHY_CHECKOUT/shell/plugins/lock/Service.qml"
-if grep -q 'if (!root.locked && !root.beginLock())' "$f"; then
-  sed -i \
-    -e 's|if (!root.locked \&\& !root.beginLock())|if (!sessionLock.secure \&\& !sessionLock.locked \&\& !root.beginLock())|' \
-    -e 's|return root.locked ? "true" : "false"|return (sessionLock.secure \|\| sessionLock.locked \|\| root.lockRequested) ? "true" : "false"|' \
-    "$f"
-  ok "lock/Service.qml: lock() and isLocked() read the session lock directly"
-else
-  ok "lock/Service.qml already fixed"
-fi
-
 say "First-run provisioning on Ubuntu"
 # Omarchy's first login runs omarchy-provision-user. On Ubuntu it aborted (set -e) on chromium.desktop, which does
 # not exist here (step 40 sets the browser), so first-run failed and re-ran at every login, blanking ~/.XCompose.
