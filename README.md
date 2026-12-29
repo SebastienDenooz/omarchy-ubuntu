@@ -91,7 +91,7 @@ patch release; a release that adds apps or migrations needs the kit updated for 
 | 7 | `scripts/41-system.sh` | yes | 30 s | GDM session, uwsm, fonts, fcitx, systemd drop-ins, sudoers, lock-screen PAM |
 | 7b | `scripts/42-omarchy-system.sh` | yes | 8 min | Root side of what releases since 4.5 added: BBR, ARP, fingerprint resume hook, system mise declarations, root-owned helpers; build deps; titlebars, OWE, screensaver, qtengine |
 | — | `scripts/43-migrations.sh` (`update.sh` only) | apt | 1 min | Omarchy's migrations that suit Ubuntu, for a system updated from an earlier release |
-| 8 | `scripts/40-user-configs.sh` | no | 30 s | Omarchy `~/.config`, AZERTY/monitor overrides, foot template, user services |
+| 8 | `scripts/40-user-configs.sh` | no | 30 s | Omarchy `~/.config`, input/monitor overrides, foot template, user services |
 | 9 | `scripts/50-theme.sh` | no | 10 s | Tokyo Night theme and themed files |
 | 9a | `scripts/55-hyprmoncfg.sh` | no | 2 min | hyprmoncfg multi-monitor manager: source build (`hyprmoncfg`, `hyprmoncfgd` daemon) and the Omarchy bar plugin `crmne.hyprmoncfg` (`--no-hyprmoncfg` to skip) |
 | 9b | `scripts/25-voxtype.sh` (optional) | yes | 5 min | Voxtype AI dictation: official .deb, model by locale, CPU/GPU choice (or `--gpu`/`--cpu`), service |
@@ -122,7 +122,7 @@ PPAs to the theme rendering, runs for real.
 ### Machine-specific settings
 
 The kit ships generic defaults: every monitor uses its preferred mode, the keyboard layout comes from
-`/etc/default/keyboard`, and the AZERTY keycode fixes are added only when that layout is `be` or `fr`.
+`/etc/default/keyboard`, and Omarchy moves the keys an AZERTY layout cannot type to their keycodes itself.
 
 Fixed monitor layouts live in `hypr/machines/<machine>/`, applied by step 40 only when the DMI identity
 matches the patterns in that directory's `match` file. With a Hyprland session running and nothing on

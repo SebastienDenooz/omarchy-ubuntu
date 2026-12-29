@@ -22,7 +22,7 @@ What reproduces as is:
 
 - The 22 themes and the whole theme system (`colors.toml` → templates → terminal, btop, Hyprland, Neovim,
   Chromium/Chrome, VS Code, Obsidian, shell). Pure bash, no Arch dependency.
-- All keybindings (Lua files), with five fixes for Belgian AZERTY.
+- All keybindings (Lua files); Belgian AZERTY needs no fix of the kit's since Omarchy 4.6.
 - The Quickshell shell: bar, audio/network/bluetooth/display/power/calendar panels, Omarchy menu,
   notifications, clipboard history, emoji, OSD, lock screen, polkit agent, screensaver.
 - The 444 `omarchy-*` commands and the `omarchy` CLI, except the thirty or so tied to pacman, Limine,
@@ -91,7 +91,7 @@ The kit is written for any Ubuntu 26.04 LTS machine, not for the ThinkPad it was
 | --- | --- |
 | Ubuntu release | `require_ubuntu` in `lib.sh` stops below 26.04 LTS: Hyprland 0.56 needs Lua 5.5 and the shell a recent Qt 6, and 24.04 LTS ships neither (no `lua5.5`, Qt 6.4.2); the danklinux PPA also publishes Quickshell for 26.04 but not for 24.04 |
 | Keyboard layout | read from `/etc/default/keyboard`, falling back to `/etc/vconsole.conf` then `us`; Omarchy alone reads only the latter, which a plain Ubuntu does not have |
-| AZERTY keycode fixes | added by `hypr/bindings.lua` only when that layout is `be` or `fr` |
+| AZERTY keycodes | Omarchy's own (4.6), from the layout in `/etc/vconsole.conf` → `/etc/default/keyboard` |
 | Monitors | generic `preferred`/`auto`; fixed layouts live in `hypr/machines/<machine>/`, untracked, applied by step 40 only when `/sys/class/dmi/id/product_name` or `product_family` matches the profile's `match` file, and step 40 offers to generate one from the connected monitors; per-setup layouts are hyprmoncfg's job (step 55) |
 | OCR language | `tesseract-ocr-<lang>` derived from `$LANG`, on top of English |
 | Dictation model | `base.en` in English, the multilingual `small` model otherwise (step 25) |
@@ -129,7 +129,7 @@ or replace in `~/.config/hypr/bindings.lua` (`o.bind`, `o.rebind`, `hl.unbind`).
 | --- | --- | --- |
 | Applications | SUPER+Enter terminal · SUPER+SHIFT+Enter browser · SUPER+SHIFT+F files · SUPER+SHIFT+N editor · SUPER+ALT+Enter tmux · SUPER+CTRL+Enter herdr | xdg-terminal-exec, uwsm-app, `omarchy-launch-*` |
 | Web apps and preinstalls | SUPER+SHIFT+A ChatGPT · +E/+C HEY · +Y YouTube · +G Signal · +M Spotify · +O Obsidian · +W Omawrite · +/ 1Password | Chrome `--app`, installed apps; can be disabled with `omarchy_preinstalled_bindings = false` |
-| Windows and tiling | SUPER+W/Q close · J split · T float · F/ALT+F/CTRL+F fullscreen · O pop · L scrolling layout · arrows focus/swap · code:20/21 resize · G groups · S/grave scratchpad | Hyprland dispatchers, `omarchy-hyprland-window-*` |
+| Windows and tiling | SUPER+W/Q close · J split · T float · F/ALT+F/CTRL+F fullscreen · O pop · L scrolling layout · arrows focus/swap · code:20/21 resize · G groups · S scratchpad · code:49 Quake console | Hyprland dispatchers, `omarchy-hyprland-window-*` |
 | Workspaces | SUPER+1..0 (keycodes) · SHIFT move · SHIFT+ALT move silently · Tab next · scroll wheel | Hyprland |
 | Menu and panels | SUPER+Space menu · SUPER+ALT+Space apps · SUPER+Esc system · SUPER+K keybindings · SUPER+CTRL+A/B/W/D/P panels · SUPER+CTRL+1..9 | Quickshell shell |
 | Capture | Print screenshot · ALT+Print recording · SUPER+Print color picker · SUPER+CTRL+Print OCR · SUPER+CTRL+C menu | grim, slurp, tensaku, gpu-screen-recorder, tesseract, hyprpicker |
@@ -141,14 +141,18 @@ or replace in `~/.config/hypr/bindings.lua` (`o.bind`, `o.rebind`, `hl.unbind`).
 | Lid | closing → internal display off when an external one is connected | `omarchy-system-lid-close`, `omarchy-hyprland-monitor-clamshell` |
 | Dictation | hold F9 · SUPER+CTRL+X toggle | voxtype (script 25) |
 
-Belgian AZERTY adaptation (keysym by keysym analysis, applied in `hypr/bindings.lua`):
+Belgian AZERTY (keysym by keysym analysis; since Omarchy 4.6 nothing is left to bind in `hypr/bindings.lua`):
 
 - Digits and the `-`, `=`, `[`, `]` keys are bound by **keycode** (`code:10..21`, `code:34/35`): they work but
   land on `&é"'(§è!çà`, `)°`, `-_`, `^¨`, `$*`.
-- `SUPER + grave` (scratchpad) is unreachable: `grave` needs AltGr. `SUPER + code:49` (the `²/³` key) is added.
-  The `SUPER + S` alternative already exists.
-- `SUPER + /` and `SUPER + ALT + /` (monitor scaling) need Shift: duplicated on `code:61` (the `:/` key).
-- `SUPER + CTRL + .` (transcode) needs Shift: duplicated on `code:60` (the `;.` key).
+- The key left of `1` (`²/³`, `code:49`) is Omarchy's own bind since 4.6: `SUPER + code:49` toggles the Quake
+  console, and the scratchpad is on `SUPER + S`. Up to 4.5 the kit put the scratchpad there (`SUPER + grave`
+  needs AltGr). Hyprland runs every bind of a key, so with both an empty scratchpad opened over the console:
+  a dimmed screen with nothing on it. Step 43 removes the bind from an installed `bindings.lua`.
+- `SUPER + /`, `SUPER + ALT + /` (monitor scaling) and `SUPER + CTRL + .` (transcode) need Shift. Omarchy 4.6
+  binds them on `code:61` and `code:60` itself: it reads the layout from `/etc/vconsole.conf`, which Ubuntu
+  links to `/etc/default/keyboard` (`tmpfiles.d/debian.conf`). The kit's own binds on those keycodes are gone
+  (they ran each action twice); step 43 turns the ones in an installed `bindings.lua` into `o.rebind`.
 - `SUPER + ,` (notifications) and `SUPER + SHIFT + /` (1Password) work as they are.
 - The `be` layout is read by Omarchy from `/etc/vconsole.conf`, present on this Ubuntu; the kit sets it in
   `input.lua` anyway. CapsLock becomes the compose key (emoji, name, e-mail): Omarchy's choice, changeable

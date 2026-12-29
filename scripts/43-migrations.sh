@@ -58,6 +58,24 @@ else
   skip "enabling units (no user manager): they start with the next session"
 fi
 
+say "Keybindings"
+# Omarchy 4.6 binds SUPER + code:49 (the key left of 1) to the Quake console, and binds / and . by keycode on
+# AZERTY. The bindings.lua the kit installed before bound those keys as well, and Hyprland runs every bind of
+# a key: an empty scratchpad opened over the console (a dimmed screen with nothing on it), and monitor scaling
+# stepped twice. Only those lines change; the rest of the file is yours.
+bindings="$HOME/.config/hypr/bindings.lua"
+if [[ -f $bindings ]] && grep -qE '^\s*o\.bind\("SUPER \+ ((SHIFT \+ )?code:49|(ALT \+ )?code:61|CTRL \+ code:60)"' "$bindings"; then
+  cp -a "$bindings" "$bindings.bak.$(date +%s)"
+  sed -i -E \
+    -e '/^\s*-- Scratchpad \(SUPER \+ grave\)/d' \
+    -e '/^\s*o\.bind\("SUPER \+ (SHIFT \+ )?code:49",.*scratchpad/d' \
+    -e 's/^(\s*)o\.bind\("SUPER \+ ((ALT \+ )?code:61|CTRL \+ code:60)"/\1o.rebind("SUPER + \2"/' "$bindings"
+  hypr_reload
+  ok "bindings.lua: SUPER + code:49 left to the Quake console, / and . keycodes rebound once (backup next to it)"
+else
+  ok "bindings.lua has no key bound twice"
+fi
+
 say "Migrations"
 ran=0; failed=()
 for id in "${UBUNTU_MIGRATIONS[@]}"; do

@@ -57,6 +57,23 @@ done
 n=$(systemctl --user --failed --no-legend 2>/dev/null | wc -l)
 if (( n == 0 )); then ok "no failed user units"; else ko "$n failed user units: systemctl --user --failed"; fi
 
+echo keybindings
+if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] && binds=$(hyprctl binds -j 2>/dev/null) && [[ -n $binds ]]; then
+  chk "no Hyprland config errors" sh -c '[ -z "$(hyprctl configerrors | tr -d "[:space:]")" ]'
+  # Hyprland runs every bind of a key. One key toggling two special workspaces leaves the second one, usually
+  # empty, on top: a dimmed screen with nothing on it (the kit's scratchpad bind against 4.6's Quake console).
+  dup=$(jq -r '[.[] | select(.dispatcher | test("toggle_special"))] | group_by([.modmask, .key, .keycode, .submap])
+    | map(select(length > 1) | map(.description) | join(" + ")) | join(", ")' <<<"$binds")
+  if [[ -z $dup ]]; then ok "each key toggles one special workspace at most"
+  else ko "one key toggles several special workspaces: $dup (~/.config/hypr/bindings.lua, or run scripts/43-migrations.sh)"; fi
+  dup=$(jq -r 'group_by([.modmask, .key, .keycode, .submap, .release, .description])
+    | map(select(length > 1) | .[0].description) | join(", ")' <<<"$binds")
+  if [[ -z $dup ]]; then ok "no binding registered twice"
+  else ko "bound twice, so each press runs it twice: $dup (use o.rebind in ~/.config/hypr/bindings.lua)"; fi
+else
+  nb "no Hyprland session: keybindings not checked"
+fi
+
 echo "this login"
 since=$(systemctl --user show -p ActiveEnterTimestamp --value 'wayland-wm@*.service' 2>/dev/null | awk 'NF{print $2" "$3; exit}')
 if [[ -z $since ]]; then
