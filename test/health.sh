@@ -70,6 +70,12 @@ if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] && binds=$(hyprctl binds -j 2>/dev/
     | map(select(length > 1) | .[0].description) | join(", ")' <<<"$binds")
   if [[ -z $dup ]]; then ok "no binding registered twice"
   else ko "bound twice, so each press runs it twice: $dup (use o.rebind in ~/.config/hypr/bindings.lua)"; fi
+  # hyprmoncfg takes the scaling keys over in the file it generates. Before 1.31.1 it rebound SUPER + SLASH only,
+  # which AZERTY cannot type: the :/ key kept running Omarchy's scaling, and the profile undid it at once.
+  hmc=${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hyprmoncfg-monitors.lua
+  if grep -q 'hyprmoncfg scale' "$hmc" 2>/dev/null; then
+    chk "hyprmoncfg scaling keys follow the keyboard layout (hyprmoncfg >= 1.31.1: scripts/55-hyprmoncfg.sh)" grep -q 'default\.hypr\.keyboard' "$hmc"
+  fi
 else
   nb "no Hyprland session: keybindings not checked"
 fi

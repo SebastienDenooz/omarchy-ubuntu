@@ -8,7 +8,9 @@
 #   omarchy-ubuntu-install-hyprmoncfg --force    rebuild even when that version is installed
 set -euo pipefail
 
-VERSION="${HYPRMONCFG_VERSION:-1.18.3}"      # the plugin requires at least 1.18.3
+# 1.31.1 moves the scale keys with Omarchy 4.6 (code:61 on AZERTY and the other layouts that type / with Shift:
+# on SLASH alone the key kept running Omarchy's own scaling, which the profile undid); 1.31.2 fixes its busy daemon.
+VERSION="${HYPRMONCFG_VERSION:-1.31.2}"      # the plugin (2.18) requires at least 1.24.0
 REPO=https://github.com/crmne/hyprmoncfg.git
 SRC="${XDG_CACHE_HOME:-$HOME/.cache}/omarchy-ubuntu/hyprmoncfg"
 BIN="$HOME/.local/bin"

@@ -153,6 +153,9 @@ Belgian AZERTY (keysym by keysym analysis; since Omarchy 4.6 nothing is left to 
   binds them on `code:61` and `code:60` itself: it reads the layout from `/etc/vconsole.conf`, which Ubuntu
   links to `/etc/default/keyboard` (`tmpfiles.d/debian.conf`). The kit's own binds on those keycodes are gone
   (they ran each action twice); step 43 turns the ones in an installed `bindings.lua` into `o.rebind`.
+- hyprmoncfg takes the scaling keys over, and follows Omarchy's keycode from 1.31.1 on. Before, it rebound
+  `SUPER + SLASH` only: on AZERTY the `:/` key kept running Omarchy's scaling, which the profile undid at once.
+  The kit builds 1.31.2 (`overrides/bin/omarchy-ubuntu-install-hyprmoncfg`).
 - `SUPER + ,` (notifications) and `SUPER + SHIFT + /` (1Password) work as they are.
 - The `be` layout is read by Omarchy from `/etc/vconsole.conf`, present on this Ubuntu; the kit sets it in
   `input.lua` anyway. CapsLock becomes the compose key (emoji, name, e-mail): Omarchy's choice, changeable
