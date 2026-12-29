@@ -1,0 +1,4 @@
+#!/bin/bash
+# Ubuntu: upstream installs its curated apps through pacman under a polkit policy of the omarchy package.
+# Neither exists here: omarchy-pkg-add installs them through apt (or reports what the kit builds).
+exec omarchy-pkg-add "$@"

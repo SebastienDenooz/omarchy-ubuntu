@@ -1,12 +1,35 @@
 #!/bin/bash
 # Ubuntu: post-update restart (without the pacman kernel check).
-if [[ -f /var/run/reboot-required || -f $HOME/.local/state/omarchy/reboot-required ]]; then
-  gum confirm "An update requires a reboot. Reboot now?" && { omarchy-system-reboot; exit 0; }
+# omarchy:summary=Prompt for required reboot or service restarts after updates
+# omarchy:args=[--services-only|--reboot-only]
+
+mode="${1:-all}"
+case "$mode" in
+  all|--services-only|--reboot-only) ;;
+  *) echo "Unknown restart phase: $mode" >&2; exit 2 ;;
+esac
+
+confirm_reboot() {
+  if [[ ${OMARCHY_UPDATE_UNATTENDED:-0} == "1" ]]; then
+    echo "$1 Run omarchy-system reboot when ready."
+  elif gum confirm "$1"; then
+    omarchy-system reboot
+    exit 0
+  fi
+}
+
+if [[ $mode != "--services-only" ]]; then
+  if [[ -f /var/run/reboot-required || -f $HOME/.local/state/omarchy/reboot-required ]]; then
+    confirm_reboot "An update requires a reboot. Reboot now?"
+  fi
+  running=$(readlink /proc/$(pgrep -x Hyprland | head -1)/exe 2>/dev/null)
+  [[ $running == *"(deleted)"* ]] && confirm_reboot "Hyprland has been updated. Reboot?"
 fi
-running=$(readlink /proc/$(pgrep -x Hyprland | head -1)/exe 2>/dev/null)
-[[ $running == *"(deleted)"* ]] && gum confirm "Hyprland has been updated. Reboot?" && { omarchy-system-reboot; exit 0; }
-for file in "$HOME"/.local/state/omarchy/restart-*-required; do
-  [[ -f $file ]] || continue
-  service=$(basename "$file" | sed 's/restart-\(.*\)-required/\1/'); rm -f "$file"; "omarchy-restart-$service" || true
-done
-echo -e "\e[32m\nRestarting shell\e[0m"; omarchy-restart-shell || true
+
+if [[ $mode != "--reboot-only" ]]; then
+  for file in "$HOME"/.local/state/omarchy/restart-*-required; do
+    [[ -f $file ]] || continue
+    service=$(basename "$file" | sed 's/restart-\(.*\)-required/\1/'); rm -f "$file"; "omarchy-restart-$service" || true
+  done
+  echo -e "\e[32m\nRestarting shell\e[0m"; omarchy-restart-shell || true
+fi

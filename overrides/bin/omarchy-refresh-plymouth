@@ -1,3 +1,0 @@
-#!/bin/bash
-# Ubuntu: not applicable (pacman / limine / Omarchy plymouth / AUR). No-op.
-exit 0

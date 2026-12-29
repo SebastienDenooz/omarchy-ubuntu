@@ -67,7 +67,12 @@ else
   skip "voxtype systemd service (no user manager): run 'voxtype setup systemd' after the first login"
 fi
 
-say "Reloading Hyprland (bindings/voxtype.lua) and the shell"
+# Omarchy 4.5 binds dictation keys only once a backend is chosen (the upstream migration keys off the
+# Arch voxtype-bin package, so it never fires here). F9 / SUPER + CTRL + X live in ~/.config/hypr/bindings.lua.
+say "Dictation backend"
+omarchy-dictation-use voxtype && ok "omarchy default dictation: voxtype"
+
+say "Reloading Hyprland and the shell"
 hypr_reload
 has_hyprland && omarchy-restart-shell >/dev/null 2>&1 || true
 ok "hold F9, or SUPER + CTRL + X, to dictate · voxtype setup model to switch models"

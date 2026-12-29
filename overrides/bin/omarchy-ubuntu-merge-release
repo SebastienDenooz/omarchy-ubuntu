@@ -1,0 +1,40 @@
+#!/bin/bash
+# Ubuntu: merges an Omarchy release into the checkout's ubuntu branch (omarchy-update and the kit's update.sh).
+#   omarchy-ubuntu-merge-release v4.6.3
+# Exits 1 with the checkout back where it was when the merge cannot be done.
+set -uo pipefail
+tag=${1:?usage: omarchy-ubuntu-merge-release <tag>}
+co=$(readlink -f "${OMARCHY_PATH:-/usr/share/omarchy}")
+kit=${OMARCHY_UBUNTU_KIT:-$HOME/omarchy-ubuntu}
+current=$(git -C "$co" describe --tags --abbrev=0)
+
+merge() {
+  local before
+  # A release that descends from the installed one merges textually: the result is that release plus the overrides.
+  if git -C "$co" merge-base --is-ancestor "$current" "$tag"; then
+    git -C "$co" merge --no-edit "$tag" && return 0
+    # The running scripts live in this checkout: never leave them with conflict markers.
+    git -C "$co" merge --abort 2>/dev/null || true
+  fi
+  # Upstream cuts some releases from a branch of their own (v4.5.0 is no ancestor of v4.6.x). A textual merge then
+  # conflicts all over, or quietly keeps pieces of the old line. The ubuntu branch is a release plus what the kit's
+  # step 31 applies, so take the release's files as they are and apply step 31 again.
+  [[ -x $kit/scripts/31-overrides.sh ]] || { echo "The kit is not in $kit (set OMARCHY_UBUNTU_KIT)." >&2; return 1; }
+  [[ -z $(git -C "$co" status --porcelain --untracked-files=no) ]] || { echo "Uncommitted changes in $co: commit or discard them first." >&2; return 1; }
+  before=$(git -C "$co" rev-parse HEAD)
+  if git -C "$co" merge -s ours --no-commit "$tag" && git -C "$co" read-tree --reset -u "$tag" &&
+    git -C "$co" commit -qm "Merge tag '$tag' into ubuntu" && OMARCHY_CHECKOUT="$co" "$kit/scripts/31-overrides.sh"; then
+    return 0
+  fi
+  git -C "$co" merge --abort 2>/dev/null || true
+  git -C "$co" reset -q --hard "$before"
+  return 1
+}
+
+# Hyprland reloads its config whenever a file of it changes, and a merge rewrites default/hypr file by file:
+# hold the reloads, then reload once (which also restores the configured autoreload).
+hyprctl eval 'hl.config({ misc = { disable_autoreload = true } })' >/dev/null 2>&1 ||
+  hyprctl keyword misc:disable_autoreload true >/dev/null 2>&1 || true
+merge; rc=$?
+hyprctl reload >/dev/null 2>&1 || true
+exit $rc

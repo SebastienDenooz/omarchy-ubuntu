@@ -6,13 +6,17 @@
 rust_ready || die "cargo unusable (rustup default stable)"
 need git cargo go qmake6 make
 
-OMACALC_VER=0.2.2; OMACUT_VER=0.4.0; OMAWRITE_VER=0.5.0
-TTFX_VER=0.3.2; TZUPDATE_VER=3.1.0; HPSP_VER=0.2.1
+OMACALC_VER=0.4.2; OMACUT_VER=0.8.4; OMAWRITE_VER=0.7.9
+TTFX_VER=0.5.1; TZUPDATE_VER=3.1.0; HPSP_VER=0.2.1
+OMASNAP_VER=1.27.0
 declare -A RESULT
 run_step() { # run_step NAME function
   local name=$1 fn=$2
   say "$name"
-  if "$fn" >"$LOGS/21-$name.log" 2>&1; then RESULT[$name]=OK; ok "$name (log: $LOGS/21-$name.log)"
+  # Subshell with errexit, as a bare statement (bash ignores set -e under if/||/&&): the first failing
+  # command fails the step, not only its last one; set +e around it keeps one failed step from ending the run.
+  local rc; set +e; ( set -e; "$fn" ) >"$LOGS/21-$name.log" 2>&1; rc=$?; set -e
+  if (( rc == 0 )); then RESULT[$name]=OK; ok "$name (log: $LOGS/21-$name.log)"
   else RESULT[$name]=FAILED; warn "$name failed → $LOGS/21-$name.log"; fi
 }
 clone_tag() { # clone_tag URL TAG DIR
@@ -20,12 +24,14 @@ clone_tag() { # clone_tag URL TAG DIR
 }
 
 # omarchy-pkgs holds omacalc's .desktop/.svg and the omarchy-nvim overlay
-[[ -d $BUILD/omarchy-pkgs ]] || git clone --depth 1 https://github.com/omacom-io/omarchy-pkgs "$BUILD/omarchy-pkgs"
+omarchy_pkgs
 
-build_oma() { # build_oma NAME VERSION  (Omarchy's Qt6 apps: ./bin/build → build/NAME)
+build_oma() { # build_oma NAME VERSION  (Omarchy's Qt6 apps: cmake → build/NAME)
   local name=$1 ver=$2
   clone_tag "https://github.com/omacom-io/$name" "v$ver" "$BUILD/$name"
-  ( cd "$BUILD/$name" && ./bin/build )
+  # The app's own target, not bin/build's "all": the test suites follow Arch's newer Qt and break on Ubuntu's.
+  cmake -S "$BUILD/$name" -B "$BUILD/$name/build" -DCMAKE_BUILD_TYPE=Release >/dev/null
+  cmake --build "$BUILD/$name/build" --target "$name" -j"$(nproc)"
   install -Dm755 "$BUILD/$name/build/$name" "$HOME/.local/bin/$name"
   local desk svg
   desk=$(find "$BUILD/$name/pkgbuild" "$BUILD/omarchy-pkgs/pkgbuilds/$name" -name "$name.desktop" 2>/dev/null | head -1)
@@ -36,6 +42,15 @@ build_oma() { # build_oma NAME VERSION  (Omarchy's Qt6 apps: ./bin/build → bui
 step_omacalc()  { build_oma omacalc  "$OMACALC_VER"; }
 step_omacut()   { build_oma omacut   "$OMACUT_VER"; }
 step_omawrite() { build_oma omawrite "$OMAWRITE_VER"; }
+
+step_omasnap() { # Omarchy 4.5 screenshot overlay: Print Screen runs omasnap (cmake; needs layer-shell-qt, libdeflate)
+  local src="$BUILD/omasnap-$OMASNAP_VER"
+  fetch "https://github.com/omacom/omasnap/archive/refs/tags/v$OMASNAP_VER.tar.gz" "$DL/omasnap-$OMASNAP_VER.tar.gz"
+  rm -rf "$src"; tar xzf "$DL/omasnap-$OMASNAP_VER.tar.gz" -C "$BUILD"
+  cmake -S "$src" -B "$src/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$HOME/.local"
+  cmake --build "$src/build" --parallel
+  cmake --install "$src/build"
+}
 
 step_ttfx()     { cargo +stable install --locked --root "$HOME/.local" --git https://github.com/omacom-io/ttfx --tag "v$TTFX_VER"; }
 step_tzupdate() { cargo +stable install --locked --root "$HOME/.local" --git https://github.com/cdown/tzupdate --tag "$TZUPDATE_VER"; }
@@ -57,18 +72,29 @@ step_gpu_screen_recorder() { # screen recording (meson); gsr-kms-server needs ca
 }
 
 step_nvim() { # equivalent of the omarchy-nvim package: LazyVim + Omarchy overlay + dynamic theme
-  local pk="$BUILD/omarchy-pkgs/pkgbuilds/omarchy-nvim"
-  backup_path "$HOME/.config/nvim"; backup_path "$HOME/.local/share/nvim"; backup_path "$HOME/.local/state/nvim"; backup_path "$HOME/.cache/nvim"
-  git clone --depth 1 https://github.com/LazyVim/starter "$HOME/.config/nvim"; rm -rf "$HOME/.config/nvim/.git"
-  cp -a "$pk/lua" "$pk/plugin" "$pk/lazyvim.json" "$HOME/.config/nvim/"
-  # Upstream still points at gthelding/monokai-pro.nvim, a repository that no longer exists (Lazy sync fails).
-  sed -i 's|"gthelding/monokai-pro.nvim"|"loctvl842/monokai-pro.nvim"|' "$HOME/.config/nvim/lua/plugins/all-themes.lua"
-  mkdir -p "$HOME/.config/nvim/lua/plugins"
-  ln -sfn "$HOME/.local/state/omarchy/current/theme/neovim.lua" "$HOME/.config/nvim/lua/plugins/theme.lua"
+  local pk="$BUILD/omarchy-pkgs/pkgbuilds/omarchy-nvim" nv="$HOME/.config/nvim" f
+  backup_path "$nv"; backup_path "$HOME/.local/share/nvim"; backup_path "$HOME/.local/state/nvim"; backup_path "$HOME/.cache/nvim"
+  git clone --depth 1 https://github.com/LazyVim/starter "$nv"; rm -rf "$nv/.git"
+  # Where the package's PKGBUILD puts each file of the overlay.
+  install -Dm644 "$pk/options.lua" "$nv/lua/config/options.lua"
+  install -Dm644 "$pk/remote_clipboard.lua" "$nv/lua/config/remote_clipboard.lua"
+  for f in all-themes disable-news-alert lualine-transparent omarchy-theme-hotreload snacks-animated-scrolling-off; do
+    install -Dm644 "$pk/$f.lua" "$nv/lua/plugins/$f.lua"
+  done
+  install -Dm644 "$pk/transparency.lua" "$nv/plugin/after/transparency.lua"
+  install -Dm644 "$pk/lazyvim.json" "$nv/lazyvim.json"
+  ln -sfn "$HOME/.local/state/omarchy/current/theme/neovim.lua" "$nv/lua/plugins/theme.lua"
   nvim --headless "+Lazy! sync" +qa || true
 }
 
-for s in ${ONLY:-omacalc omacut omawrite ttfx tzupdate share_picker gpu_screen_recorder nvim}; do
+# ONLY=update: everything but nvim, whose step replaces the Neovim config (an update keeps yours).
+ALL_STEPS="omacalc omacut omawrite omasnap ttfx tzupdate share_picker gpu_screen_recorder nvim"
+case ${ONLY:-} in
+  "") STEPS=$ALL_STEPS ;;
+  update) STEPS=${ALL_STEPS% nvim} ;;
+  *) STEPS=$ONLY ;;
+esac
+for s in $STEPS; do
   run_step "$s" "step_$s"
 done
 

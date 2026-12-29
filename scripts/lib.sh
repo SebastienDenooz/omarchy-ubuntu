@@ -4,7 +4,8 @@ set -euo pipefail
 
 KIT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OMARCHY_CHECKOUT="${OMARCHY_CHECKOUT:-$HOME/omarchy}"   # git checkout of basecamp/omarchy
-OMARCHY_TAG="${OMARCHY_TAG:-v4.0.6}"                     # targeted stable release
+OMARCHY_TAG="${OMARCHY_TAG:-v4.6.3}"                     # targeted stable release
+THEME_ASSETS_VER="${THEME_ASSETS_VER:-2026.12.23.1}"     # omarchy-themes-backgrounds / -intros / -loops (step 30)
 OMARCHY_SYS=/usr/share/omarchy                           # symlink to the checkout (path hardcoded across Omarchy)
 DL="$KIT_DIR/dl"; BUILD="$KIT_DIR/build"; LOGS="$KIT_DIR/logs"; BACKUPS="$KIT_DIR/backups"
 mkdir -p "$DL" "$BUILD" "$LOGS" "$BACKUPS" "$HOME/.local/bin" "$HOME/.local/share/applications"
@@ -43,6 +44,20 @@ user_unit_shipped() { # is a user unit installed by a package or the admin (ever
     [[ -e $d/$1 ]] && return 0
   done
   return 1
+}
+first_run_units() { # the user units Omarchy's first run enables
+  grep -v '^[[:space:]]*#' "$OMARCHY_SYS/install/user/first-run/enable-user-units.sh" |
+    grep -oE '[A-Za-z0-9@_.-]+\.(service|socket|timer|path)\b' | sort -u
+}
+install_omarchy_user_units() { # every unit of default/systemd/user (Arch ships them in /usr/lib/systemd/user), with
+  # the commands at their Ubuntu path. Only first_run_units are enabled; the others wait to be started by name.
+  local f
+  mkdir -p "$HOME/.config/systemd/user/app.slice.d"
+  for f in "$OMARCHY_SYS"/default/systemd/user/*.{service,timer,path,socket}; do
+    [[ -f $f ]] || continue
+    sed 's|/usr/bin/omarchy-|/usr/local/bin/omarchy-|g' "$f" >"$HOME/.config/systemd/user/${f##*/}"
+  done
+  cp -f "$OMARCHY_SYS/default/systemd/user/app.slice.d/10-oomd.conf" "$HOME/.config/systemd/user/app.slice.d/"
 }
 user_systemctl() { # systemctl --user, only when a user manager is reachable
   if has_user_systemd; then systemctl --user "$@"; else skip "systemctl --user $*"; fi
@@ -165,6 +180,15 @@ generate_machine_profile() { # write hypr/machines/<machine>/ from the monitors 
   } >"$dir/monitors.lua"
   ok "machine profile written: hypr/machines/$slug"
   info "$(grep -c '^hl.monitor' "$dir/monitors.lua") monitor rules; add hl.workspace_rule lines there if you want fixed workspaces"
+}
+
+OMARCHY_PKGS_COMMIT="${OMARCHY_PKGS_COMMIT:-a66ab2e87a21d53ab90b972958cb7221a71d2e9a}"   # omacom/omarchy-pkgs, Omarchy's Arch package recipes
+omarchy_pkgs() { # $BUILD/omarchy-pkgs at the pinned commit: the launchers, icons and overlays some recipes carry
+  local dir="$BUILD/omarchy-pkgs"
+  [[ $(git -C "$dir" rev-parse HEAD 2>/dev/null) == "$OMARCHY_PKGS_COMMIT" ]] && return 0
+  rm -rf "$dir"; git init -q "$dir"
+  git -C "$dir" fetch -q --depth 1 https://github.com/omacom/omarchy-pkgs "$OMARCHY_PKGS_COMMIT"
+  git -C "$dir" checkout -q FETCH_HEAD
 }
 
 rust_ready() { # Ubuntu's rustup package ships proxies but no toolchain: ensure a stable toolchain exists

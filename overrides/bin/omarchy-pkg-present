@@ -1,7 +1,13 @@
 #!/bin/bash
 # Ubuntu: true when every package (Arch names translated) is installed.
+# KIT:<command|/path> = built from source by the omarchy-ubuntu kit: present when that program or file exists.
 for p in $(omarchy-ubuntu-pkgmap "$@"); do
   [[ $p == SKIP ]] && exit 1
+  if [[ $p == KIT:* ]]; then
+    t=${p#KIT:}
+    if [[ $t == /* ]]; then [[ -e $t ]] || exit 1; else command -v "$t" >/dev/null || exit 1; fi
+    continue
+  fi
   dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q 'install ok installed' || exit 1
 done
 exit 0

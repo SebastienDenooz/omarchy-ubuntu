@@ -1,0 +1,5 @@
+// Omarchy (omarchy-ubuntu kit): rebuild the titlebars Hyprland plugin after any dpkg run that changed Hyprland's
+// headers (a plugin built for another Hyprland version fails to load). No-op when nothing changed.
+DPkg::Post-Invoke {
+  "if [ -x /usr/lib/omarchy-hyprland-titlebars/rebuild ]; then /usr/lib/omarchy-hyprland-titlebars/rebuild >>/var/log/omarchy-titlebars-rebuild.log 2>&1 || echo 'omarchy: titlebars plugin rebuild failed, see /var/log/omarchy-titlebars-rebuild.log' >&2; fi";
+};

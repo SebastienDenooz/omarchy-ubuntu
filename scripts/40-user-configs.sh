@@ -174,23 +174,17 @@ ok "fcitx5 profile: keyboard-$layout"
 say "User services"
 # The unit list comes from Omarchy's first-run script: a unit it enables but the kit did not install makes
 # first-run fail under set -e, and then retry at every login (omarchy-migrate-notify.service did exactly that).
-mkdir -p "$HOME/.config/systemd/user/app.slice.d"
-omarchy_unit() { sed 's|/usr/bin/omarchy-|/usr/local/bin/omarchy-|g' "$OMARCHY_SYS/default/systemd/user/$1" > "$HOME/.config/systemd/user/$1"; }
-mapfile -t user_units < <(grep -v '^[[:space:]]*#' "$OMARCHY_SYS/install/user/first-run/enable-user-units.sh" | grep -oE '[A-Za-z0-9@_.-]+\.(service|socket|timer|path)\b' | sort -u)
+install_omarchy_user_units
+mapfile -t user_units < <(first_run_units)
 (( ${#user_units[@]} )) || die "no units found in install/user/first-run/enable-user-units.sh"
 for u in "${user_units[@]}"; do
-  if [[ -f $OMARCHY_SYS/default/systemd/user/$u ]]; then
-    omarchy_unit "$u"
-    if [[ $u != *.service ]]; then   # a .path/.timer/.socket is useless without the service it triggers
-      t=$(sed -n 's/^Unit=//p' "$OMARCHY_SYS/default/systemd/user/$u" | head -1); t=${t:-${u%.*}.service}
-      if [[ -f $OMARCHY_SYS/default/systemd/user/$t ]]; then omarchy_unit "$t"
-      elif ! user_unit_shipped "$t"; then die "first-run enables $u, whose $t is shipped nowhere"; fi
-    fi
-  elif ! user_unit_shipped "$u"; then
+  [[ -f $HOME/.config/systemd/user/$u ]] || user_unit_shipped "$u" ||
     die "first-run enables $u, which neither default/systemd/user nor a package ships"
+  if [[ $u != *.service && -f $HOME/.config/systemd/user/$u ]]; then   # a .path/.timer/.socket is useless without the service it triggers
+    t=$(sed -n 's/^Unit=//p' "$HOME/.config/systemd/user/$u" | head -1); t=${t:-${u%.*}.service}
+    [[ -f $HOME/.config/systemd/user/$t ]] || user_unit_shipped "$t" || die "first-run enables $u, whose $t is shipped nowhere"
   fi
 done
-cp -f "$OMARCHY_SYS/default/systemd/user/app.slice.d/10-oomd.conf" "$HOME/.config/systemd/user/app.slice.d/"
 if has_user_systemd; then
   systemctl --user daemon-reload
   systemctl --user enable "${user_units[@]}"
@@ -216,7 +210,7 @@ say "Omarchy per-user setup (the parts of \"omarchy finalize user\" that suit Ub
 # PUBLICSHARE $HOME and the English gtk bookmarks (they change GNOME's desktop and Files), the Dell XPS 13 text
 # size (GNOME's text-scaling-factor), default-keyring.sh (see above), git.sh and xcompose.sh (identity handled
 # above), chromium as default browser (Chrome is set above), `mise use -g node@latest` over a Node the user
-# already has, and mise stubs over commands installed natively (Claude Code's ~/.local/bin/claude, apt's gh…).
+# already has.
 export OMARCHY_INSTALL="$OMARCHY_SYS/install" OMARCHY_SETUP_CONTEXT=runtime
 run_leaf() { bash -eE -c 'source "$1"' bash "$1" || warn "${1#"$OMARCHY_SYS"/} failed (not fatal)"; }
 for d in "$HOME/.agents/skills" "$HOME/.claude/skills" "$HOME/.codex/skills" "$HOME/.pi/agent/skills" "$HOME/.hermes/skills"; do
@@ -251,30 +245,10 @@ if command -v mise >/dev/null; then
     other=$(command -v node 2>/dev/null) || other=""
     if [[ -n $other && $other != */mise/* ]]; then info "your Node at $other is not in the Omarchy session's PATH; in shells running 'mise activate' the mise Node now comes first (undo: mise unuse -g node)"; fi
   else warn "Node not installed (offline?): re-run this step to retry"; fi
-  # Omarchy's AI/dev CLI launchers are mise stubs; never replace or shadow a command installed another way. Only
-  # directories every session has count (not ~/.opencode/bin, nvm… that only an interactive rc adds).
-  omarchy-mise-install() {
-    local cmd=${2:-$1} d native="" stub=$HOME/.local/bin/${2:-$1}
-    for d in /usr/local/bin /usr/bin /bin /snap/bin; do
-      if [[ -x $d/$cmd && ! -d $d/$cmd ]] && ! grep -qs 'exec mise x' "$d/$cmd"; then native=$d/$cmd; break; fi
-    done
-    # a native launcher where the stub would go (Claude Code's installer links ~/.local/bin/claude)
-    if [[ -z $native && -e $stub ]] && ! grep -qs 'exec mise x' "$stub"; then native=$stub; fi
-    if [[ -n $native ]]; then
-      if [[ $native != "$stub" ]] && grep -qs 'exec mise x' "$stub"; then rm -f "$stub"; echo "  removed the mise stub in ~/.local/bin for $cmd"; fi
-      echo "  keeping $cmd ($native)"
-      # a stub that already ran pinned the tool: its mise shim comes before $native in the session PATH
-      if [[ -n $(cd "$HOME" && mise ls --global "$1" 2>/dev/null) ]]; then echo "  note: mise still pins $1 globally, so its shim wins in the Omarchy session (to use $native: mise unuse -g $1)"; fi
-      return 0
-    fi
-    command omarchy-mise-install "$@"
-  }
-  export -f omarchy-mise-install
-  run_leaf "$OMARCHY_SYS/install/user/mise.sh"
-  unset -f omarchy-mise-install
-  ok "mise launchers for the Omarchy AI/dev CLIs"
+  # The AI/dev CLIs (claude, codex, gh…) need no launcher stubs since 4.6, where they are Arch packages: here
+  # they come from the system mise declarations step 42 installs, as lazy shims that appear on first use.
 else
-  skip "mise missing (step 20): no ~/Work mise setup, no CLI launchers"
+  skip "mise missing (step 20): no ~/Work mise setup"
 fi
 # Also what keeps provision-user from ever running (and re-running) on Ubuntu: see the comment above.
 touch "$st/done/finalize-user"

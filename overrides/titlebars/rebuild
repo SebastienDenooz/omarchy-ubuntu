@@ -1,0 +1,34 @@
+#!/bin/bash
+# Rebuilds Omarchy's titlebars Hyprland plugin against the installed Hyprland headers whenever they change.
+# Hyprland refuses a plugin built for another version ("Version mismatch"), and the PPA upgrades Hyprland
+# on its own schedule (apt, unattended-upgrades): the apt hook 99-omarchy-titlebars calls this after every
+# dpkg run. Arch avoids it by pinning hyprland=<version> in the plugin package. Runs as root.
+#   rebuild           rebuild only when Hyprland's commit differs from the one last built against
+#   rebuild --force   rebuild unconditionally
+set -euo pipefail
+
+src_tar=/usr/src/omarchy-hyprland-titlebars.tar.gz   # source, installed by the kit's step 22
+stamp=/usr/lib/omarchy-hyprland-titlebars/hyprland-commit
+version_h=/usr/include/hyprland/src/version.h
+
+[[ -f $src_tar && -f $version_h && -x /usr/bin/Hyprland ]] || exit 0
+commit=$(sed -n 's/^#define GIT_COMMIT_HASH *"\([0-9a-f]*\)".*/\1/p' "$version_h")
+[[ -n $commit ]] || { echo "titlebars: no Hyprland commit in $version_h" >&2; exit 1; }
+if [[ ${1:-} != "--force" && -f $stamp && $(<"$stamp") == "$commit" ]]; then
+  exit 0
+fi
+
+echo "$(date -Is) titlebars: building for Hyprland $commit"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+tar xzf "$src_tar" -C "$work" --strip-components=1
+# Hyprland's headers include <lua.h> but hyprland.pc names no Lua: use the headers of the Lua that Hyprland
+# links (Ubuntu keeps each version under /usr/include/luaX.Y).
+lua=$(ldd /usr/bin/Hyprland | grep -oP 'liblua\K5\.[0-9]+' | head -1)
+[[ -n $lua ]] || { echo "titlebars: cannot tell which Lua Hyprland links" >&2; exit 1; }
+cmake -S "$work" -B "$work/build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
+  -DCMAKE_CXX_FLAGS="$(pkg-config --cflags "lua$lua")" >/dev/null
+cmake --build "$work/build" --parallel >/dev/null
+cmake --install "$work/build" >/dev/null
+printf '%s\n' "$commit" > "$stamp"
+echo "$(date -Is) titlebars: installed; a running Hyprland older than $commit loads it after the next login"

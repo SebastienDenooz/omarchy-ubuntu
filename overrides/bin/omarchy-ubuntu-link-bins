@@ -1,3 +1,13 @@
 #!/bin/bash
 # Recreates the /usr/local/bin/omarchy-* links to /usr/share/omarchy/bin (re-run after an update).
 for f in /usr/share/omarchy/bin/omarchy*; do sudo ln -sfn "$f" "/usr/local/bin/$(basename "$f")"; done
+# Drop links to commands a release removed, so they don't linger as broken commands.
+for l in /usr/local/bin/omarchy*; do
+  [[ -L $l && ! -e $l && $(readlink "$l") == /usr/share/omarchy/bin/* ]] && sudo rm -f "$l"
+done
+# Helpers that re-run themselves as root through sudo/pkexec pin their packaged path, /usr/bin (root-owned on
+# Arch), so root never executes a file the user can edit. The checkout is user-owned: install root-owned copies.
+for h in omarchy-dns omarchy-theme-set-browser-policy; do
+  [[ -f /usr/share/omarchy/bin/$h ]] && sudo install -m755 -o root -g root "/usr/share/omarchy/bin/$h" "/usr/bin/$h"
+done
+true

@@ -22,24 +22,23 @@ if grep -q 'var transient = false' "$f"; then
 else
   ok "notifications/Service.qml already fixed"
 fi
+# 'native' is reserved too (Omarchy 4.5): BackgroundIntro.qml fails to parse and the whole shell refuses to load.
+# QML files only: the word is fine in the plain JavaScript modules (monitor/Model.js), which name other fields.
+for f in $(grep -rlE '\bvar native = ' "$OMARCHY_CHECKOUT/shell" --include='*.qml'); do
+  sed -i -E 's/\bvar native = /var nativeSize = /; s/\bnative\.(width|height)\b/nativeSize.\1/g; s/\bnative (&&|===) /nativeSize \1 /g' "$f"
+  ok "${f#"$OMARCHY_CHECKOUT"/}: 'native' variable renamed"
+done
 
 say "foot 1.25 fixes (Ubuntu ships foot < 1.26)"
-# foot 1.26 introduced [colors-dark]/[colors-light]; foot 1.25 rejects the section and the screensaver
-# terminal shows the error instead of the animation.
-for f in default/foot/screensaver.ini default/themed/foot.ini.tpl; do
-  sed -i 's/^\[colors-dark\]/[colors]/' "$OMARCHY_CHECKOUT/$f"
-done
-ok "screensaver.ini and foot.ini.tpl use [colors]"
+# foot 1.26 introduced [colors-dark]/[colors-light]; foot 1.25 rejects the section and ignores the theme.
+sed -i 's/^\[colors-dark\]/[colors]/' "$OMARCHY_CHECKOUT/default/themed/foot.ini.tpl"
+ok "foot.ini.tpl uses [colors]"
 
 say "First-run provisioning on Ubuntu"
-# Omarchy's first login runs omarchy-provision-user. On Ubuntu it aborted (set -e) on chromium.desktop, which does
-# not exist here (step 40 sets the browser), so first-run failed and re-ran at every login, blanking ~/.XCompose.
-f="$OMARCHY_CHECKOUT/bin/omarchy-provision-user"
-sed -i 's#^\(env -u BROWSER xdg-settings set default-web-browser chromium\.desktop\)$#\1 2>/dev/null || true#' "$f"
 # OMARCHY_USER_NAME/EMAIL come from Omarchy's Arch installer; fall back to the git identity instead of "".
 f="$OMARCHY_CHECKOUT/install/user/xcompose.sh"
 sed -i 's|: "\$OMARCHY_USER_NAME"$|: "${OMARCHY_USER_NAME:-$(git config --global user.name)}"|; s|: "\$OMARCHY_USER_EMAIL"$|: "${OMARCHY_USER_EMAIL:-$(git config --global user.email)}"|' "$f"
-ok "provision-user: browser step non-fatal; XCompose identity falls back to git"
+ok "XCompose identity falls back to git"
 
 say "Shell launcher: say so on screen when it gives up"
 # Upstream only logs the give-up; without a bar, nothing on screen tells why the desktop looks empty.
@@ -48,7 +47,11 @@ grep -q 'hyprctl notify' "$f" || sed -i '/logger -t omarchy-shell "Giving up on 
 ok "omarchy-launch-shell: on-screen notice on give-up"
 
 say "Commit on the ubuntu branch"
-git -C "$OMARCHY_CHECKOUT" add -A
-git -C "$OMARCHY_CHECKOUT" -c user.name=omarchy-ubuntu -c user.email=kit@localhost commit -qm "Ubuntu overrides (omarchy-ubuntu kit)" || info "nothing to commit"
-link_bins
+# Only what this script wrote: new overrides and the map, plus its edits to tracked files. Not whatever else sits
+# untracked in the checkout (editor and agent folders).
+git -C "$OMARCHY_CHECKOUT" add -A bin ubuntu
+git -C "$OMARCHY_CHECKOUT" add -u
+git -C "$OMARCHY_CHECKOUT" -c user.name=omarchy-ubuntu -c user.email=kit@localhost commit -qm "Ubuntu overrides (omarchy-ubuntu kit)" >/dev/null || info "nothing to commit"
+# A checkout that is not the one behind /usr/share/omarchy (a worktree, a test) has no commands to expose.
+if [[ $(readlink -f "$OMARCHY_SYS") == "$(readlink -f "$OMARCHY_CHECKOUT")" ]]; then link_bins; else info "not the system checkout: command links left alone"; fi
 ok "done"

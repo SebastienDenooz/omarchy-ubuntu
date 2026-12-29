@@ -1,29 +1,35 @@
 #!/bin/bash
-# Ubuntu: update = newer Omarchy release (git merge on the ubuntu branch) + apt + mise + shell restart.
+# Ubuntu: update = newer Omarchy release (merged into the ubuntu branch) + apt + mise + shell restart.
 set -e
 co=$(readlink -f "${OMARCHY_PATH:-/usr/share/omarchy}")
-echo -e "\e[32m\nOmarchy (Ubuntu): checking releases\e[0m"
-git -C "$co" fetch --tags origin
-current=$(git -C "$co" describe --tags --abbrev=0)
-# Stable releases only: a pre-release tag (v4.5.0-rc1) sorts above the latest stable one and belongs to the next line.
-latest=$(git -C "$co" tag -l 'v*' --sort=-v:refname | grep -vm1 -e - || true)
-if [[ -n $latest && $latest != "$current" ]]; then
-  echo "New release: $current → $latest"
-  if [[ ${1:-} == "-y" ]] || gum confirm "Merge $latest into the ubuntu branch?"; then
-    # The running scripts live in this checkout: never leave them with conflict markers.
-    if ! git -C "$co" merge --no-edit "$latest"; then
-      git -C "$co" merge --abort 2>/dev/null || true
-      echo -e "\e[31mMerging $latest conflicts with the ubuntu branch; the merge was rolled back.\nMerge it by hand in $co, then run 'omarchy update' again.\e[0m"
-      exit 1
+kit=${OMARCHY_UBUNTU_KIT:-$HOME/omarchy-ubuntu}
+
+main() {
+  echo -e "\e[32m\nOmarchy (Ubuntu): checking releases\e[0m"
+  # --force: upstream moves pre-release tags, and a rejected tag fails the fetch and stops the update here.
+  git -C "$co" fetch --force --tags origin
+  current=$(git -C "$co" describe --tags --abbrev=0)
+  # Stable releases only: a pre-release tag (v4.5.0-rc1) sorts above the latest stable one and belongs to the next line.
+  latest=$(git -C "$co" tag -l 'v*' --sort=-v:refname | grep -vm1 -e - || true)
+  if [[ -n $latest && $latest != "$current" ]]; then
+    echo "New release: $current → $latest"
+    if [[ ${1:-} == "-y" ]] || gum confirm "Merge $latest into the ubuntu branch?"; then
+      if ! omarchy-ubuntu-merge-release "$latest"; then
+        echo -e "\e[31mMerging $latest into the ubuntu branch failed; the checkout is back on $current.\nMerge it by hand in $co, then run 'omarchy update' again.\e[0m"
+        exit 1
+      fi
+      omarchy-ubuntu-link-bins
+      echo "A release adds apps and migrations, and can change scripts the kit overrides: update the kit ($kit) and run its update.sh."
     fi
-    omarchy-ubuntu-link-bins
-    echo "Remember to re-run ~/omarchy-ubuntu/scripts/31-overrides.sh if Omarchy changed any overridden script."
+  else
+    echo "Omarchy is up to date ($current)."
   fi
-else
-  echo "Omarchy is up to date ($current)."
-fi
-echo -e "\e[32m\nUpdating Ubuntu packages\e[0m"
-sudo apt-get update && sudo apt-get upgrade -y
-omarchy-hook post-update
-command -v omarchy-update-mise >/dev/null && omarchy-update-mise || true
-omarchy-update-restart
+  echo -e "\e[32m\nUpdating Ubuntu packages\e[0m"
+  sudo apt-get update && sudo apt-get upgrade -y
+  omarchy-hook post-update
+  command -v omarchy-update-mise >/dev/null && omarchy-update-mise || true
+  omarchy-update-restart
+}
+
+# The merge replaces this very file: bash must have read all of it before that happens.
+main "$@"; exit

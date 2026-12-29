@@ -1,15 +1,26 @@
 #!/bin/bash
 # Ubuntu: installs through apt (Arch names translated by ubuntu/pkgmap.txt).
-to_install=(); skipped=()
+# KIT:<target> packages are built by the omarchy-ubuntu kit: accepted when already built, reported otherwise.
+to_install=(); skipped=(); unbuilt=()
 for pkg in "$@"; do
   for p in $(omarchy-ubuntu-pkgmap "$pkg"); do
     if [[ $p == SKIP ]]; then skipped+=("$pkg"); continue; fi
+    if [[ $p == KIT:* ]]; then OMARCHY_PATH=${OMARCHY_PATH:-/usr/share/omarchy} omarchy-pkg-present "$pkg" || unbuilt+=("$pkg"); continue; fi
     dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q 'install ok installed' || to_install+=("$p")
   done
 done
+as_root() { # sudo where it can ask (a terminal) or need not (a recent password); polkit's dialog otherwise (the menu)
+  if (( EUID == 0 )); then "$@"
+  elif [[ -t 0 ]] || sudo -n true 2>/dev/null; then sudo "$@"
+  else pkexec "$@"; fi
+}
 if (( ${#to_install[@]} )); then
-  if (( EUID == 0 )); then apt-get install -y --no-install-recommends "${to_install[@]}" || exit 1
-  else sudo apt-get install -y --no-install-recommends "${to_install[@]}" || exit 1; fi
+  as_root apt-get install -y --no-install-recommends "${to_install[@]}" || exit 1
+fi
+if (( ${#unbuilt[@]} )); then
+  echo -e "\033[33momarchy-pkg-add (Ubuntu): built from source by the kit, not installed yet: ${unbuilt[*]}\033[0m" >&2
+  echo "Run ~/omarchy-ubuntu/scripts/22-omarchy-apps.sh (26-superwhisper.sh for superwhisper-bin)." >&2
+  exit 1
 fi
 if (( ${#skipped[@]} )); then
   echo -e "\033[33momarchy-pkg-add (Ubuntu): no apt equivalent for: ${skipped[*]}\033[0m" >&2

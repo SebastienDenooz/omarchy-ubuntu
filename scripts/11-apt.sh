@@ -18,6 +18,7 @@ CLI=(
 # --- Desktop and GUI applications -------------------------------------------
 GUI=(
   nautilus gnome-sushi python3-nautilus gvfs-backends gvfs-fuse evince imv mpv
+  papers ghostscript udisks2 python3-yaml podman crun x11-xserver-utils qt6-xdgdesktopportal-platformtheme
   libreoffice obs-studio kdenlive xournalpp gnome-disk-utility gnome-keyring libsecret-1-0
   cups cups-filters system-config-printer avahi-daemon libnss-mdns
   bluez bluez-tools bolt power-profiles-daemon network-manager ufw
@@ -29,9 +30,13 @@ GUI=(
 BUILD_DEPS=(
   build-essential cmake ninja-build meson pkg-config scdoc
   qt6-base-dev qt6-base-dev-tools qt6-declarative-dev qt6-multimedia-dev qt6-svg-dev
+  liblayershellqtinterface-dev libdeflate-dev wayland-protocols
+  libturbojpeg0-dev libpoppler-qt6-dev libqpdf-dev libmpv-dev qt6-pdf-dev nasm hyprland-plugin-deps
+  qt6-shadertools-dev qt6-base-private-dev libarchive-dev libxkbcommon-dev libfontconfig-dev
+  extra-cmake-modules libkf6colorscheme-dev libkf6config-dev libkf6iconthemes-dev
   libgtk-4-dev libgtk4-layer-shell-dev libadwaita-1-dev libepoxy-dev
   golang-go rustup
-  libpipewire-0.3-dev libavcodec-dev libavformat-dev libavutil-dev libavfilter-dev libswresample-dev
+  libdbus-1-dev libpipewire-0.3-dev libavcodec-dev libavformat-dev libavutil-dev libavfilter-dev libswresample-dev
   libva-dev libdrm-dev libgbm-dev libcap-dev libpulse-dev libwayland-dev libxrandr-dev libxcomposite-dev libxfixes-dev libxdamage-dev libxi-dev libxext-dev libxrender-dev libxcb1-dev libegl1-mesa-dev libgl-dev
 )
 
@@ -51,6 +56,9 @@ case $ocr_lang in
   pt) CLI+=(tesseract-ocr-por) ;;
   *) apt-cache show "tesseract-ocr-$ocr_lang" >/dev/null 2>&1 && CLI+=("tesseract-ocr-$ocr_lang") ;;
 esac
+
+# --with-cjk: the Chinese, Japanese and Korean input engines of Omarchy's base packages (fcitx5).
+[[ " $* " == *" --with-cjk "* ]] && CLI+=(fcitx5-chinese-addons fcitx5-mozc fcitx5-hangul fcitx5-chewing fcitx5-table-extra)
 
 say "Updating package index"; sudo apt-get update
 say "CLI tools (${#CLI[@]} packages)";            apt_install "${CLI[@]}"

@@ -44,6 +44,15 @@ end
 -- Omarchy's behaviour is kept: ALT + Tab and ALT + SHIFT + Tab cycle the windows of the active
 -- workspace, SUPER + ALT + Tab cycles within a group, CTRL + ALT + Tab switches monitors.
 
+-- === Dictation (Voxtype) ==========================================================
+-- Omarchy binds ALT + SPACE (toggle) and ALT + Alt_R (hold) once a dictation backend is set
+-- (~/.config/omarchy/defaults/dictation = voxtype). Keep the 4.0 keys too: hold F9 to talk,
+-- SUPER + CTRL + X to toggle (a rebind: 4.6 gives that key to the agents panel).
+if o.dictation_installed() then
+  o.bind_hold("F9", "Start dictation (push-to-talk)", "omarchy-dictation start", "Stop dictation (push-to-talk)", "omarchy-dictation stop")
+  o.rebind("SUPER + CTRL + X", "Toggle dictation", "omarchy-dictation toggle")
+end
+
 -- === Customization examples =======================================================
 -- o.rebind("SUPER + SHIFT + O", "Joplin", "joplin-desktop")          -- replace a default
 -- hl.unbind("SUPER + SHIFT + E")                                     -- remove a default (HEY Email)

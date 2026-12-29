@@ -21,7 +21,9 @@ say "Omarchy plugin $PLUGIN_ID"
 shell_up=0
 omarchy-shell -q shell ping >/dev/null 2>&1 && omarchy-shell shell ping >/dev/null 2>&1 && shell_up=1
 if [[ -d $PLUGIN_DIR/.git ]]; then
-  ok "already added ($(jq -r .version "$PLUGIN_DIR/manifest.json"))"
+  # A plugin follows the shell it runs in (the 4.6 shell dropped a type the 2.3 plugin used): keep the clone current.
+  if git -C "$PLUGIN_DIR" pull --quiet --ff-only; then ok "already added, up to date ($(jq -r .version "$PLUGIN_DIR/manifest.json"))"
+  else warn "could not update the plugin (local changes?): git -C $PLUGIN_DIR pull"; fi
 elif (( shell_up )); then
   omarchy-plugin-add "$PLUGIN_URL" --yes --enable
   ok "added and enabled"
